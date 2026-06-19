@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepSeek V4 Flash API 沙盒</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ HEADER ============ -->
+<header>
+    <div class="logo">
+        <div class="logo-icon">Δ</div>
+        <span>DeepSeek API 沙盒</span>
+        <span class="model-badge">deepseek-v4-flash</span>
+    </div>
+    <div class="header-right">
+        <label>当前 API Key</label>
+        <input type="password" class="api-input" id="apiKeyInput" placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" spellcheck="false">
+        <span class="status-dot" id="statusDot" title="API 状态"></span>
+    </div>
+</header>
+
+<!-- ============ APP CONTAINER ============ -->
+<div class="app-container">
+
+    <!-- ============ SIDEBAR ============ -->
+    <nav class="sidebar">
+        <div class="nav-label">模式</div>
+        <div class="nav-item active" data-tab="chat">
+            <span class="icon">💬</span>
+            <span>对话补全</span>
+        </div>
+        <div class="nav-item" data-tab="fim">
+            <span class="icon">✏️</span>
+            <span>FIM 补全</span>
+        </div>
+        <div class="nav-divider"></div>
+        <div class="nav-label">操作</div>
+        <div class="nav-item" id="clearChatBtn">
+            <span class="icon">🗑️</span>
+            <span>清空对话</span>
+        </div>
+        <div class="nav-item" id="clearCacheBtn">
+            <span class="icon">🧹</span>
+            <span>删除缓存</span>
+        </div>
+    </nav>
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <div class="main-content">
+
+        <!-- ===== Chat Tab ===== -->
+        <div class="tab-content active" id="tab-chat">
+            <div class="chat-container">
+                <div class="chat-main">
+                    <div class="chat-header-bar">
+                        <div class="model-tag">
+                            <span class="subtitle">对话补全 · 流式响应</span>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" id="clearMessagesBtn">清空消息</button>
+                    </div>
+                    <div class="chat-messages" id="chatMessages">
+                        <div class="message system">
+                            <div class="msg-content">欢迎使用 DeepSeek V4 Flash API 沙盒。请在顶部输入 API Key 后开始对话。</div>
+                        </div>
+                    </div>
+                    <div class="chat-input-area">
+                        <textarea id="chatInput" class="textarea-flex" rows="2" placeholder="输入消息，Enter 发送，Shift+Enter 换行…"></textarea>
+                        <button class="btn btn-primary" id="sendBtn">
+                            <span>发送</span>
+                            <span class="btn-icon">→</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="chat-sidebar">
+                    <h3>参数设置</h3>
+
+                    <div class="param-group">
+                        <label>模型</label>
+                        <select id="chatModel">
+                            <option value="deepseek-v4-flash" selected>deepseek-v4-flash</option>
+                            <option value="deepseek-v4-pro">deepseek-v4-pro</option>
+                        </select>
+                    </div>
+
+                    <div class="param-group">
+                        <label>系统提示词</label>
+                        <textarea id="systemPrompt" rows="8" placeholder="You are a helpful assistant…">You are a helpful assistant</textarea>
+                    </div>
+
+                    <div class="param-group" id="tempGroup">
+                        <label>Temperature</label>
+                        <div class="range-row">
+                            <input type="range" id="chatTemp" min="0" max="2" step="0.05" value="1">
+                            <span class="range-val" id="chatTempVal">1.0</span>
+                        </div>
+                    </div>
+
+                    <div class="param-group">
+                        <label>Max Tokens</label>
+                        <input type="number" id="chatMaxTokens" value="4096" min="1" max="65536" step="1">
+                    </div>
+
+                    <div class="param-group" id="topPGroup">
+                        <label>Top P</label>
+                        <div class="range-row">
+                            <input type="range" id="chatTopP" min="0" max="1" step="0.05" value="1">
+                            <span class="range-val" id="chatTopPVal">1.0</span>
+                        </div>
+                    </div>
+
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="chatStream" checked>
+                        <label for="chatStream">启用流式响应</label>
+                    </div>
+
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="chatThinking">
+                        <label for="chatThinking">启用思考模式</label>
+                    </div>
+
+                    <div class="param-group" id="reasoningGroup" hidden>
+                        <label>推理强度</label>
+                        <select id="reasoningEffort">
+                            <option value="high">high</option>
+                            <option value="max">max</option>
+                        </select>
+                    </div>
+
+                    <div class="thinking-hint" id="thinkingHint">
+                        ⚠ 思考模式下，Temperature 和 Top P 参数不生效
+                    </div>
+
+                    <hr class="sidebar-divider">
+
+                    <div class="param-group">
+                        <label>字体大小</label>
+                        <div class="font-size-row">
+                            <button class="btn btn-sm btn-secondary" id="fontSizeDec" title="减小字体">A<sup>−</sup></button>
+                            <input type="number" id="fontSizeInput" value="14" min="1" step="1">
+                            <span class="font-size-unit">px</span>
+                            <button class="btn btn-sm btn-secondary" id="fontSizeInc" title="增大字体">A<sup>+</sup></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== FIM Tab ===== -->
+        <div class="tab-content" id="tab-fim">
+            <div class="fim-container">
+                <div class="fim-main">
+                    <div class="fim-heading">
+                        <h2>FIM 补全 <span class="subtitle">(Fill-In-the-Middle)</span></h2>
+                        <span class="model-badge">Beta</span>
+                    </div>
+
+                    <div class="input-section">
+                        <div class="full-width">
+                            <label>Prompt <span class="label-hint">(前缀)</span></label>
+                            <textarea id="fimPrompt" rows="6" placeholder="def fibonacci(n):&#10;    &#10;    在此处输入代码前缀…">def fibonacci(n):
+    </textarea>
+                        </div>
+                        <div>
+                            <label>Suffix <span class="label-hint">(后缀，可选)</span></label>
+                            <textarea id="fimSuffix" rows="4" placeholder="代码后缀（中间部分将由 AI 补全）…"></textarea>
+                        </div>
+                        <div>
+                            <label>Max Tokens</label>
+                            <input type="number" id="fimMaxTokens" value="1024" min="1" max="65536">
+                        </div>
+                    </div>
+
+                    <div class="fim-actions">
+                        <button class="btn btn-primary" id="fimSendBtn">
+                            <span>生成补全</span>
+                            <span class="btn-icon">✨</span>
+                        </button>
+                        <button class="btn btn-secondary" id="fimClearBtn">清空结果</button>
+                        <button class="btn btn-secondary" id="fimCopyBtn">📋 复制结果</button>
+                    </div>
+
+                    <div>
+                        <label>输出结果</label>
+                        <div class="fim-output" id="fimOutput">
+                            <div class="placeholder">点击「生成补全」查看结果…</div>
+                        </div>
+                    </div>
+
+                    <div class="fim-params-grid">
+                        <div class="param-group">
+                            <label>模型</label>
+                            <select id="fimModel">
+                                <option value="deepseek-v4-pro" selected>deepseek-v4-pro</option>
+                            </select>
+                        </div>
+                        <div class="param-group">
+                            <label>Temperature</label>
+                            <div class="range-row">
+                                <input type="range" id="fimTemp" min="0" max="2" step="0.05" value="1">
+                                <span class="range-val" id="fimTempVal">1.0</span>
+                            </div>
+                        </div>
+                        <div class="param-group">
+                            <label>Top P</label>
+                            <div class="range-row">
+                                <input type="range" id="fimTopP" min="0" max="1" step="0.05" value="1">
+                                <span class="range-val" id="fimTopPVal">1.0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="fimStream" checked>
+                        <label for="fimStream">启用流式响应</label>
+                    </div>
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="fimEcho">
+                        <label for="fimEcho">输出中包含 Prompt</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ============ TOAST CONTAINER ============ -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ============ JAVASCRIPT ============ -->
+<script src="script.js"></script>
+
+</body>
+</html>
