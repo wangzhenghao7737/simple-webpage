@@ -1,0 +1,18 @@
+# DeepSeek API 配置
+# 将你的 API Key 填写在等号后面，不要加引号
+api-key=YOUR_API_KEY_HERE
+
+# 默认 UI 配置（首次启动或缓存为空时载入）
+# 对话补全参数
+model=deepseek-v4-flash
+system-prompt=You are a helpful assistant
+temperature=1
+max-tokens=4096
+top-p=1
+stream=true
+thinking=false
+reasoning-effort=high
+# 字体大小（像素）
+font-size=14
+# 错误日志（true=console.log 输出，false=仅 Toast 弹窗）
+error-log=true

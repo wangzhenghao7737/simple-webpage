@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DeepSeek V4 Flash API 沙盒</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,7 +14,6 @@
     <div class="logo">
         <div class="logo-icon">Δ</div>
         <span>DeepSeek API 沙盒</span>
-        <span class="model-badge">deepseek-v4-flash</span>
     </div>
     <div class="header-right">
         <label>当前 API Key</label>
@@ -57,7 +57,7 @@
                 <div class="chat-main">
                     <div class="chat-header-bar">
                         <div class="model-tag">
-                            <span class="subtitle">对话补全 · 流式响应</span>
+                            <span class="subtitle" id="chatSubtitle">对话补全 · 流式响应</span>
                         </div>
                         <button class="btn btn-secondary btn-sm" id="clearMessagesBtn">清空消息</button>
                     </div>
@@ -121,7 +121,7 @@
                         <label for="chatThinking">启用思考模式</label>
                     </div>
 
-                    <div class="param-group" id="reasoningGroup" hidden>
+                    <div class="param-group" id="reasoningGroup">
                         <label>推理强度</label>
                         <select id="reasoningEffort">
                             <option value="high">high</option>

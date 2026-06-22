@@ -98,6 +98,16 @@
         statusDot.classList.toggle('online', online);
     }
 
+    /** 错误日志开关（从 properties.txt 读取，默认 true） */
+    let errorLogEnabled = true;
+
+    /** 异常时通过 console.log 输出时间与简要原因；Toast 由调用方处理 */
+    function logError(context, message) {
+        if (!errorLogEnabled) return;
+        const now = new Date().toISOString();
+        console.log(`[${now}] [${context}] ${message}`);
+    }
+
     /** HTML 转义 */
     function escapeHtml(str) {
         const div = document.createElement('div');
@@ -192,6 +202,8 @@
 
         // 根据加载后的 thinking 状态同步 UI
         updateThinkingUI();
+        // 同步对话框标题（流式/非流式）
+        updateChatSubtitle();
     }
 
     /** 从 properties.txt 解析默认设置 */
@@ -216,6 +228,7 @@
                 fontSize: parseInt(get('font-size'), 10) || 14,
             };
         } catch {
+            logError('loadDefaultsFromFile', '读取 properties.txt 失败');
             return null;
         }
     }
@@ -238,7 +251,7 @@
                 showToast('已从配置文件加载默认设置', 'info');
             }
         } catch {
-            /* 恢复失败静默忽略 */
+            logError('loadSettings', '恢复聊天参数设置失败');
         }
     }
 
@@ -278,7 +291,7 @@
     /** 切换思考模式联动 UI */
     function updateThinkingUI() {
         const enabled = chatThinking.checked;
-        reasoningGroup.hidden = !enabled;
+        reasoningGroup.classList.toggle('disabled-by-thinking', !enabled);
         thinkingHint.classList.toggle('visible', enabled);
         tempGroup.classList.toggle('disabled-by-thinking', enabled);
         topPGroup.classList.toggle('disabled-by-thinking', enabled);
@@ -563,8 +576,10 @@
                 msgContentEl.innerHTML += '\n\n<em style="color:var(--text-muted);">[已取消]</em>';
                 showToast('已取消生成', 'info');
             } else {
-                msgContentEl.innerHTML = `<span style="color:var(--red);">错误: ${escapeHtml(err.message || '请求失败')}</span>`;
-                showToast('请求失败: ' + (err.message || '未知错误'), 'error');
+                const errMsg = err.message || '请求失败';
+                msgContentEl.innerHTML = `<span style="color:var(--red);">错误: ${escapeHtml(errMsg)}</span>`;
+                showToast('请求失败: ' + errMsg, 'error');
+                logError('chatCompletion', errMsg);
                 updateStatus(false);
             }
         } finally {
@@ -749,8 +764,10 @@
                 fimOutput.innerHTML = '<div class="placeholder">[已取消]</div>';
                 showToast('已取消生成', 'info');
             } else {
-                fimOutput.innerHTML = `<div style="color:var(--red);padding:16px;">错误: ${escapeHtml(err.message || '请求失败')}</div>`;
-                showToast('请求失败: ' + (err.message || '未知错误'), 'error');
+                const errMsg = err.message || '请求失败';
+                fimOutput.innerHTML = `<div style="color:var(--red);padding:16px;">错误: ${escapeHtml(errMsg)}</div>`;
+                showToast('请求失败: ' + errMsg, 'error');
+                logError('fimCompletion', errMsg);
                 updateStatus(false);
             }
         } finally {
@@ -777,11 +794,20 @@
 
     sendBtn.addEventListener('click', sendMessage);
 
+    // -- 更新对话框标题（流式/非流式） --
+    const chatSubtitle = $('chatSubtitle');
+    function updateChatSubtitle() {
+        chatSubtitle.textContent = '对话补全 · ' + (chatStream.checked ? '流式响应' : '非流式响应');
+    }
+
     // -- 聊天参数变更自动保存 --
     chatModel.addEventListener('change', saveSettings);
     systemPrompt.addEventListener('change', saveSettings);
     chatMaxTokens.addEventListener('change', saveSettings);
-    chatStream.addEventListener('change', saveSettings);
+    chatStream.addEventListener('change', () => {
+        updateChatSubtitle();
+        saveSettings();
+    });
     reasoningEffort.addEventListener('change', saveSettings);
 
     // -- 字体大小控制 --
@@ -837,23 +863,14 @@
         clearMessages();
     });
 
-    clearCacheBtn.addEventListener('click', async () => {
+    clearCacheBtn.addEventListener('click', () => {
         localStorage.removeItem(SETTINGS_KEY);
         chatMessages.innerHTML = `
             <div class="message system">
-                <div class="msg-content">缓存已清除。正在从配置文件重新加载默认设置…</div>
+                <div class="msg-content">缓存已清除。UI 参数将随页面关闭重置为默认值。</div>
             </div>`;
         chatHistory = [];
-
-        // 从 properties.txt 重新加载默认设置
-        const defaults = await loadDefaultsFromFile();
-        if (defaults) {
-            applySettingsToUI(defaults);
-            localStorage.setItem(SETTINGS_KEY, JSON.stringify(defaults));
-            showToast('缓存已删除，已加载配置文件默认值', 'success');
-        } else {
-            showToast('缓存已删除（未找到配置文件，使用当前值）', 'info');
-        }
+        showToast('缓存已清除，UI 参数将随页面关闭重置', 'success');
     });
 
     // -- FIM --
@@ -895,22 +912,30 @@
         updateStatus(key.length > 10);
     });
 
-    // -- 从 properties.txt 读取 API Key --
-    (async function loadApiKeyFromFile() {
+    // -- 从 properties.txt 读取 API Key 和 error-log 配置 --
+    (async function loadConfigFromFile() {
         try {
             const resp = await fetch('properties.txt');
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const text = await resp.text();
-            const match = text.match(/^api-key\s*=\s*(.+)$/m);
-            if (match) {
-                const key = match[1].trim();
+
+            // 读取 API Key
+            const keyMatch = text.match(/^api-key\s*=\s*(.+)$/m);
+            if (keyMatch) {
+                const key = keyMatch[1].trim();
                 if (key && key !== 'YOUR_API_KEY_HERE') {
                     apiKeyInput.value = key;
                     updateStatus(true);
                 }
             }
+
+            // 读取 error-log 开关
+            const logMatch = text.match(/^error-log\s*=\s*(.+)$/m);
+            if (logMatch) {
+                errorLogEnabled = logMatch[1].trim().toLowerCase() === 'true';
+            }
         } catch {
-            // file:// 协议下 fetch 不可用时静默忽略，用户可手动输入
+            logError('loadConfig', '读取 properties.txt 失败');
             console.log('📄 未检测到 properties.txt 或无法读取，请手动输入 API Key');
         }
     })();
